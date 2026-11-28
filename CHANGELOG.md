@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.1.5](https://github.com/zackpollard/frameio-immich-relay/compare/v0.1.4...v0.1.5) (2026-11-28)
+
+
+### Features
+
+* add OpenID Connect sign-in to the admin panel ([14c7efe](https://github.com/zackpollard/frameio-immich-relay/commit/14c7efe6ab31c84b8ab1392d39d9f6c8fb39dd9c))
+
 ## [0.1.4](https://github.com/zackpollard/frameio-immich-relay/compare/v0.1.3...v0.1.4) (2026-11-20)
 
 
