@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.1.6](https://github.com/zackpollard/frameio-immich-relay/compare/v0.1.5...v0.1.6) (2026-11-28)
+
+
+### Bug Fixes
+
+* **container:** support file-based Compose secrets ([2b43c29](https://github.com/zackpollard/frameio-immich-relay/commit/2b43c296f45ca6f21dd741a1da14e13912d68e55))
+
 ## [0.1.5](https://github.com/zackpollard/frameio-immich-relay/compare/v0.1.4...v0.1.5) (2026-11-28)
 
 
