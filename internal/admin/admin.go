@@ -14,7 +14,8 @@
 // Security model:
 //   - Disabled entirely unless Config.Password is set.
 //   - Password checked as salted SHA-256 with a per-process random salt,
-//     constant-time compared. No external dependencies.
+//     constant-time compared.
+//   - Optional OIDC sign-in uses authorization code with PKCE and verified email.
 //   - Sessions are random 256-bit IDs in an in-memory map with TTL; cookie
 //     is HttpOnly, SameSite=Lax (Lax so the Adobe OAuth redirect — a
 //     top-level navigation — carries it), Secure when the request is HTTPS.
@@ -110,6 +111,7 @@ type Backend interface {
 
 // Config controls the admin panel.
 type Config struct {
+	OIDC         OIDCConfig
 	Password     string        // admin login password; empty disables the panel
 	SessionTTL   time.Duration // zero → 12h
 	PublicOrigin string        // e.g. "https://host.ts.net" (no trailing path); empty if polling-only
@@ -132,6 +134,7 @@ type oauthFlow struct {
 type Server struct {
 	cfg     Config
 	backend Backend
+	oidc    *oidcLogin
 
 	pwSalt [16]byte
 	pwHash [32]byte
@@ -161,7 +164,12 @@ func New(cfg Config, b Backend) (*Server, error) {
 	if err != nil {
 		return nil, fmt.Errorf("admin: parse templates: %w", err)
 	}
+	oidc, err := newOIDCLogin(cfg.OIDC, cfg.PublicOrigin)
+	if err != nil {
+		return nil, err
+	}
 	s := &Server{
+		oidc:     oidc,
 		cfg:      cfg,
 		backend:  b,
 		sessions: map[string]*session{},
@@ -185,6 +193,10 @@ func (s *Server) Handler() http.Handler {
 	authCSRF := func(h http.Handler) http.Handler { return s.requireAuth(s.requireCSRF(h)) }
 	mux.HandleFunc("GET /admin/login", s.handleLoginForm)
 	mux.HandleFunc("POST /admin/login", s.handleLogin)
+	if s.oidc != nil {
+		mux.HandleFunc("GET /admin/oidc/start", s.handleOIDCStart)
+		mux.HandleFunc("GET "+oidcCallback, s.handleOIDCCallback)
+	}
 	mux.Handle("POST /admin/logout", authCSRF(http.HandlerFunc(s.handleLogout)))
 	mux.Handle("POST /admin/oauth/start", authCSRF(http.HandlerFunc(s.handleOAuthStart)))
 	mux.Handle("GET /admin/oauth/callback", auth(http.HandlerFunc(s.handleOAuthCallback)))
@@ -353,9 +365,10 @@ func (s *Server) handleLoginForm(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	s.render(w, "login.html", loginPage{
-		Title: "Sign in",
-		Error: r.URL.Query().Get("error"),
-		Next:  r.URL.Query().Get("next"),
+		OIDCEnabled: s.oidc != nil,
+		Title:       "Sign in",
+		Error:       r.URL.Query().Get("error"),
+		Next:        r.URL.Query().Get("next"),
 	})
 }
 
@@ -375,6 +388,10 @@ func (s *Server) handleLogin(w http.ResponseWriter, r *http.Request) {
 		http.Redirect(w, r, "/admin/login?error=invalid+password", http.StatusSeeOther)
 		return
 	}
+	s.completeLogin(w, r, r.FormValue("next"), isSecure(r))
+}
+
+func (s *Server) completeLogin(w http.ResponseWriter, r *http.Request, next string, secure bool) {
 	sess, err := s.createSession()
 	if err != nil {
 		http.Error(w, "session error", http.StatusInternalServerError)
@@ -385,15 +402,20 @@ func (s *Server) handleLogin(w http.ResponseWriter, r *http.Request) {
 		Value:    sess.id,
 		Path:     "/admin",
 		HttpOnly: true,
-		Secure:   isSecure(r),
+		Secure:   secure,
 		SameSite: http.SameSiteLaxMode, // Lax: the Adobe OAuth redirect is a top-level GET navigation
 		MaxAge:   int(s.cfg.SessionTTL.Seconds()),
 	})
-	next := r.FormValue("next")
-	if next == "" || !strings.HasPrefix(next, "/admin") {
-		next = "/admin"
+	http.Redirect(w, r, adminDestination(next), http.StatusSeeOther)
+}
+
+func adminDestination(next string) string {
+	destination, err := url.ParseRequestURI(next)
+	if err == nil && !destination.IsAbs() && destination.Host == "" &&
+		(destination.Path == "/admin" || strings.HasPrefix(destination.Path, "/admin/")) {
+		return next
 	}
-	http.Redirect(w, r, next, http.StatusSeeOther)
+	return "/admin"
 }
 
 func (s *Server) handleLogout(w http.ResponseWriter, r *http.Request) {

@@ -1,10 +1,10 @@
 # syntax=docker/dockerfile:1.7
 
 # ---- build ----
-FROM golang:1.23 AS build
+FROM golang:1.26 AS build
 WORKDIR /src
-COPY go.mod ./
-# No external dependencies yet, so no go.sum.
+COPY go.mod go.sum ./
+RUN go mod download
 COPY cmd ./cmd
 COPY internal ./internal
 ARG VERSION=dev
