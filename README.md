@@ -185,7 +185,13 @@ The panel shows live relay state and lets you:
 - Trigger maintenance actions: run a reconcile pass now, garbage-collect stuck uploads now, re-register the webhook at the current public URL, delete the webhook (falls back to polling), reload `tokens.json` from disk, verify auth against Frame.io.
 - Inspect `/admin/state` — relay state JSON with the webhook secret masked.
 
-Security properties: the panel is fully disabled when `ADMIN_PASSWORD` is unset. Login is throttled (10 failures / 5 min per IP), the password is checked as a salted SHA-256 with a constant-time compare, sessions are random 256-bit IDs with a TTL (cookie is HttpOnly, SameSite=Lax so the OAuth redirect works, Secure over HTTPS), every state-changing POST requires a per-session CSRF token, and no secret (tokens, webhook secret, API keys) is ever rendered. `/webhook` remains HMAC-verified and independent of the panel. Keep the port bound to localhost and only expose it through your authenticated tunnel.
+Security properties: the panel is fully disabled when `ADMIN_PASSWORD` is unset. Login is throttled (10 failures / 5 min per IP), the password is checked as a salted SHA-256 with a constant-time compare, sessions are random 256-bit IDs with a TTL (cookie is HttpOnly, SameSite=Lax so the OAuth redirect works, Secure over HTTPS), every state-changing POST requires a per-session CSRF token, and no secret (tokens, webhook secret, API keys) is ever rendered. `/webhook` remains HMAC-verified and independent of the panel. Serve the public origin over HTTPS through a trusted proxy or tunnel.
+
+### OpenID Connect sign-in
+
+Set `ADMIN_OIDC_ISSUER` to the provider's HTTPS issuer, `ADMIN_OIDC_CLIENT_ID` to a confidential client ID, and `ADMIN_OIDC_CLIENT_SECRET` or `ADMIN_OIDC_CLIENT_SECRET_FILE` to its secret. The public origin comes from `FRAMEIO_PUBLIC_URL`. Register the exact redirect URI, for example `https://relay.example.com/admin/oidc/callback`, and allow the `openid` and `email` scopes. The provider must return a verified email claim.
+
+Use your identity provider's application policy to restrict which accounts can administer the relay. Authorized accounts receive the same relay permissions as a password login. The password remains available for recovery. Frame.io's authorization flow and signed webhook use their existing endpoints.
 
 ### Bootstrapping a fresh host (no tokens.json needed)
 

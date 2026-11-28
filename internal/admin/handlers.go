@@ -12,9 +12,10 @@ import (
 )
 
 type loginPage struct {
-	Title string
-	Error string
-	Next  string
+	OIDCEnabled bool
+	Title       string
+	Error       string
+	Next        string
 }
 
 type dashPage struct {

@@ -133,7 +133,23 @@ func main() {
 	var adm *admin.Server
 	if *adminPassword != "" {
 		origin := publicOrigin(*publicURL)
+		oidcSecret := os.Getenv("ADMIN_OIDC_CLIENT_SECRET")
+		if secretFile := os.Getenv("ADMIN_OIDC_CLIENT_SECRET_FILE"); secretFile != "" {
+			if oidcSecret != "" {
+				log.Fatal("set only one OIDC client secret source")
+			}
+			contents, err := os.ReadFile(secretFile)
+			if err != nil {
+				log.Fatalf("read OIDC client secret: %v", err)
+			}
+			oidcSecret = strings.TrimSpace(string(contents))
+		}
 		a, err := admin.New(admin.Config{
+			OIDC: admin.OIDCConfig{
+				Issuer:       os.Getenv("ADMIN_OIDC_ISSUER"),
+				ClientID:     os.Getenv("ADMIN_OIDC_CLIENT_ID"),
+				ClientSecret: oidcSecret,
+			},
 			Password:     *adminPassword,
 			SessionTTL:   *adminSessionTTL,
 			PublicOrigin: origin,
