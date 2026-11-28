@@ -1,5 +1,8 @@
 # syntax=docker/dockerfile:1.7
 
+# The Debian 12 libc in this image matches the getent binary copied below.
+FROM gcr.io/distroless/base-nossl-debian12:nonroot AS runtime-base
+
 # ---- build ----
 FROM golang:1.26 AS build
 WORKDIR /src
@@ -16,10 +19,17 @@ RUN CGO_ENABLED=0 GOOS=${TARGETOS:-linux} GOARCH=${TARGETARCH:-amd64} go build \
     -o /out/frameio-relay \
     ./cmd/frameio-relay
 
+# Keep the base image accounts and add a named UID/GID 1000 for Compose secrets.
+RUN --mount=type=bind,from=runtime-base,source=/etc,target=/runtime-etc \
+    { cat /runtime-etc/passwd; printf 'frameio:x:1000:1000:Frame.io relay:/nonexistent:/sbin/nologin\n'; } > /out/passwd && \
+    { cat /runtime-etc/group; printf 'frameio:x:1000:\n'; } > /out/group
+
 # ---- runtime ----
-# distroless/static provides ca-certificates and runs as uid 65532 (nonroot).
-# No shell, no package manager, tiny attack surface.
-FROM gcr.io/distroless/static-debian12:nonroot
+# Docker uses getent for ownership lookup when injecting Compose secrets.
+FROM runtime-base
+COPY --from=debian:bookworm-slim /usr/bin/getent /usr/bin/getent
+COPY --from=build /out/passwd /etc/passwd
+COPY --from=build /out/group /etc/group
 COPY --from=build /out/frameio-relay /usr/local/bin/frameio-relay
 
 # Data volumes:
