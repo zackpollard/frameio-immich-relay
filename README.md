@@ -191,6 +191,8 @@ Security properties: the panel is fully disabled when `ADMIN_PASSWORD` is unset.
 
 Set `ADMIN_OIDC_ISSUER` to the provider's HTTPS issuer, `ADMIN_OIDC_CLIENT_ID` to a confidential client ID, and `ADMIN_OIDC_CLIENT_SECRET` or `ADMIN_OIDC_CLIENT_SECRET_FILE` to its secret. The public origin comes from `FRAMEIO_PUBLIC_URL`. Register the exact redirect URI, for example `https://relay.example.com/admin/oidc/callback`, and allow the `openid` and `email` scopes. The provider must return a verified email claim.
 
+For Docker Compose secrets that set file ownership, the image provides a named `frameio` user and group with UID and GID 1000. Set the service's `user` to `frameio` and give that user access to its data directories and secret file. The image defaults to the original Distroless non-root user.
+
 Use your identity provider's application policy to restrict which accounts can administer the relay. Authorized accounts receive the same relay permissions as a password login. The password remains available for recovery. Frame.io's authorization flow and signed webhook use their existing endpoints.
 
 ### Bootstrapping a fresh host (no tokens.json needed)
